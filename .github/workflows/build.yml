@@ -12,11 +12,7 @@ jobs:
       - name: Install cargo-skyline
         run: cargo install cargo-skyline --locked
       - name: Build NRO
-        run: |
-          mkdir -p ~/.skyline
-          curl -L https://githubusercontent.com -o ~/.skyline/aarch64-nintendo-switch-freestanding.json
-          cargo skyline build --release --no-default-features || cargo build --release --target ~/.skyline/aarch64-nintendo-switch-freestanding.json -Z build-std=core,alloc,std,panic_abort
-          cargo skyline package --release --no-build || true
+        run: cargo skyline build --release --no-toolchain
       - name: Upload NRO
         uses: actions/upload-artifact@v4
         with:
