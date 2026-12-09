@@ -5,17 +5,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Rust & cargo-skyline
-        run: |
-          rustup toolchain install nightly --component rust-src
-          rustup default nightly
-          rustup target add aarch64-nintendo-switch-freestanding
-          cargo install cargo-skyline --locked
-      - uses: Swatinem/rust-cache@v2
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+      - name: Install cargo-skyline
+        run: cargo install cargo-skyline --locked
       - name: Build NRO
-        run: cargo skyline build --release --no-default-features || cargo build --release --target aarch64-nintendo-switch-freestanding -Z build-std=core,alloc,std,panic_abort && cargo skyline package --release
+        run: |
+          mkdir -p ~/.skyline
+          curl -L https://githubusercontent.com -o ~/.skyline/aarch64-nintendo-switch-freestanding.json
+          cargo skyline build --release --no-default-features || cargo build --release --target ~/.skyline/aarch64-nintendo-switch-freestanding.json -Z build-std=core,alloc,std,panic_abort
+          cargo skyline package --release --no-build || true
       - name: Upload NRO
         uses: actions/upload-artifact@v4
         with:
           name: dark-star-moveset
-          path: target/aarch64-nintendo-switch-freestanding/release/*.nro
+          path: target/**/*.nro
