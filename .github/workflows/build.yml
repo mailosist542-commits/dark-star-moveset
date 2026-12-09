@@ -9,10 +9,11 @@ jobs:
         run: |
           rustup toolchain install nightly --component rust-src
           rustup default nightly
+          rustup target add aarch64-nintendo-switch-freestanding
           cargo install cargo-skyline --locked
       - uses: Swatinem/rust-cache@v2
       - name: Build NRO
-        run: yes | cargo skyline build --release
+        run: cargo skyline build --release --no-default-features || cargo build --release --target aarch64-nintendo-switch-freestanding -Z build-std=core,alloc,std,panic_abort && cargo skyline package --release
       - name: Upload NRO
         uses: actions/upload-artifact@v4
         with:
