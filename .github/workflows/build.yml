@@ -1,0 +1,19 @@
+name: Build Smashline Mod
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust & cargo-skyline
+        run: |
+          rustup toolchain install nightly-2023-05-01 --component rust-src
+          rustup default nightly-2023-05-01
+          cargo install cargo-skyline
+      - name: Build NRO
+        run: cargo skyline build --release
+      - name: Upload NRO
+        uses: actions/upload-artifact@v4
+        with:
+          name: dark-star-moveset
+          path: target/aarch64-nintendo-switch-freestanding/release/*.nro
