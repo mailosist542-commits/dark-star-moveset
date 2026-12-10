@@ -49,7 +49,6 @@ static mut MINI_LASER_VX: [f32; 8] = [0.0; 8];
 static mut FINAL_TRIGGERED: [bool; 8] = [false; 8];
 static mut FINAL_TIMER: [i32; 8] = [0; 8];
 static mut WITCH_TIME_TIMER: [i32; 8] = [0; 8];
-static mut WITCH_TARGET_ID: [u32; 8] = [0; 8];
 static mut CURRENT_AERIAL: [i32; 8] = [0; 8];
 static mut AERIAL_TIMER: [i32; 8] = [0; 8];
 static mut AERIAL_TRIGGERED: [bool; 8] = [false; 8];
@@ -173,7 +172,7 @@ unsafe extern "C" fn purin_frame(fighter: &mut L2CFighterCommon) {
         // --- 1. UP SMASH, DOWN SMASH & FORWARD SMASH ---
         if status_kind == *FIGHTER_STATUS_KIND_ATTACK_HI4 {
             SMASH_TIMER[entry_id] += 1;
-if SMASH_TIMER[entry_id] >= 10 && !SMASH_TRIGGERED[entry_id] {
+            if SMASH_TIMER[entry_id] >= 10 && !SMASH_TRIGGERED[entry_id] {
 SMASH_TRIGGERED[entry_id] = true;
 macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 14, 0, 0, 0, 0, 2.2, 0, 0, 0, 0, 0, 0, true);
 macros::EFFECT(fighter, Hash40::new("sys_smoke"), Hash40::new("top"), 0, 14, 0, 0, 0, 0, 1.8, 0, 0, 0, 0, 0, 0, true);
@@ -423,7 +422,6 @@ let pos = PostureModule::pos(fighter.module_accessor);
 DOWNB_PENDING_CHARGE[entry_id] = DOWN_B_CHARGE[entry_id];
 DOWN_B_CHARGE[entry_id] = 0;
 if is_air {
-// In der Luft: Schießt im 50°-Winkel schräg nach vorne unten bis zum Boden!
 let speed = 3.2;
 let rad = 50.0_f32.to_radians();
 DOWNB_DROP_ACTIVE[entry_id] = true;
@@ -434,7 +432,6 @@ DOWNB_DROP_VX[entry_id] = lr * speed * rad.cos();
 DOWNB_DROP_VY[entry_id] = -speed * rad.sin();
 StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTER_STATUS_KIND_FALL, true);
 } else {
-// Am Boden: Startet sofort den rotierenden Pfeil!
 let charge_ratio = DOWNB_PENDING_CHARGE[entry_id] as f32 / 60.0;
 let total_frames = 180 + (DOWNB_PENDING_CHARGE[entry_id] * 4);
 ORBIT_ARROW_TIMER[entry_id] = total_frames;
@@ -459,7 +456,6 @@ let lr = PostureModule::lr(fighter.module_accessor);
 let local_z = rel_x * lr;
 macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0.0, rel_y, local_z, 0.0, 0.0, 0.0, 1.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true);
 macros::ATTACK(fighter, 10, 0, Hash40::new("top"), 7.0, 60, 75, 0, 30, 5.0, 0.0, rel_y, local_z, None, None, None, 0.9, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_F, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_CUTUP, *ATTACK_REGION_MAGIC);
-// Prüft per Stage-Raycast, ob der Schuss den Boden/eine Plattform berührt!
 let hit_ground = GroundModule::ray_check(
 fighter.module_accessor,
 &Vector2f { x: DOWNB_DROP_X[entry_id], y: DOWNB_DROP_Y[entry_id] + 2.0 },
@@ -469,7 +465,6 @@ true
 if hit_ground || DOWNB_DROP_TIMER[entry_id] == 0 {
 DOWNB_DROP_ACTIVE[entry_id] = false;
 AttackModule::clear(fighter.module_accessor, 10, false);
-// Verwandelt sich beim Aufprall in den rotierenden Pfeil!
 let charge_ratio = DOWNB_PENDING_CHARGE[entry_id] as f32 / 60.0;
 let total_frames = 180 + (DOWNB_PENDING_CHARGE[entry_id] * 4);
 ORBIT_ARROW_TIMER[entry_id] = total_frames;
@@ -497,7 +492,7 @@ macros::ATTACK(fighter, 4, 0, Hash40::new("top"), 3.0, 361, 30, 0, 20, hitbox_si
 AttackModule::clear(fighter.module_accessor, 4, false);
 }
 }
-// --- 6. FINAL SMASH (Witch Time NUR auf getroffene Gegner!) ---
+// --- 6. FINAL SMASH (Witch Time NUR auf alle Gegner, Dark Star bleibt schnell!) ---
 if status_kind == *FIGHTER_STATUS_KIND_FINAL {
 FINAL_TIMER[entry_id] += 1;
 KineticModule::clear_speed_all(fighter.module_accessor);
@@ -510,11 +505,7 @@ macros::PLAY_SE(fighter, Hash40::new("se_common_bomb_l"));
 macros::ATTACK(fighter, 9, 0, Hash40::new("top"), 20.0, 80, 55, 0, 40, 36.0, 0.0, 6.0, 0.0, None, None, None, 1.4, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_L, *COLLISION_SOUND_ATTR_BOMB, *ATTACK_REGION_MAGIC);
 }
 if FINAL_TIMER[entry_id] <= 15 && AttackModule::is_infliction_status(fighter.module_accessor, *COLLISION_KIND_MASK_HIT) {
-let target_id = AttackModule::get_infliction_opponent_id(fighter.module_accessor, *COLLISION_KIND_MASK_HIT);
-if target_id != 0 {
-WITCH_TARGET_ID[entry_id] = target_id;
 WITCH_TIME_TIMER[entry_id] = 600;
-}
 }
 if FINAL_TIMER[entry_id] >= 15 {
 AttackModule::clear(fighter.module_accessor, 9, false);
@@ -528,17 +519,17 @@ FINAL_TRIGGERED[entry_id] = false;
 FINAL_TIMER[entry_id] = 0;
 }
 // --- AKTIVE 10-SEKUNDEN WITCH TIME ---
-if WITCH_TIME_TIMER[entry_id] > 0 && WITCH_TARGET_ID[entry_id] != 0 {
+if WITCH_TIME_TIMER[entry_id] > 0 {
 WITCH_TIME_TIMER[entry_id] -= 1;
-let target_boma = sv_battle_object::module_accessor(WITCH_TARGET_ID[entry_id]);
-if !target_boma.is_null() {
+let my_id = (*fighter.module_accessor).battle_object_id;
+for obj_id in 0..8 {
+let target_boma = sv_battle_object::module_accessor(obj_id);
+if !target_boma.is_null() && obj_id != my_id {
 SlowModule::set(target_boma, 3, 2, 0, false, 0);
+}
+}
 if WITCH_TIME_TIMER[entry_id] % 15 == 0 {
 macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0, 0, true);
-}
-}
-if WITCH_TIME_TIMER[entry_id] == 0 {
-WITCH_TARGET_ID[entry_id] = 0;
 }
 }
 }
