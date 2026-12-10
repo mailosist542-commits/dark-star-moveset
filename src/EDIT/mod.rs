@@ -18,7 +18,14 @@ static mut NEUTRAL_B_CHARGE: [i32; 8] = [0; 8];
 static mut DOWN_B_CHARGE: [i32; 8] = [0; 8];
 static mut SPECIAL_COOLDOWN: [i32; 8] = [0; 8];
 
-// ==================== SIDE B (Dark Arrows - funktioniert schon super!) ====================
+// Variablen für die echte wandernde Neutral-B-Welle & Luft-Sterne
+static mut WAVE_TIMER: [i32; 8] = [0; 8];
+static mut WAVE_IS_AIR: [bool; 8] = [false; 8];
+static mut WAVE_POWER: [f32; 8] = [0.0; 8];
+static mut WAVE_LR: [f32; 8] = [1.0; 8];
+static mut WAVE_STEP: [f32; 8] = [0.0; 8];
+
+// ==================== SIDE B (Dark Arrows) ====================
 unsafe extern "C" fn game_specials(agent: &mut L2CAgentBase) {
     frame(agent.lua_state_agent, 10.0);
     if macros::is_excute(agent) {
@@ -46,7 +53,7 @@ unsafe extern "C" fn effect_specials(agent: &mut L2CAgentBase) {
     }
 }
 
-// ==================== HAUPT-STEUERUNG (Kein Einfrieren, kein Rollen, Aufladen & längerer Teleport!) ====================
+// ==================== HAUPT-STEUERUNG (Schwebe-Fix + Wandernde Welle + Specials) ====================
 unsafe extern "C" fn purin_frame(fighter: &mut L2CFighterCommon) {
     unsafe {
         let entry_id = WorkModule::get_int(fighter.module_accessor, *FIGHTER_INSTANCE_WORK_ID_INT_ENTRY_ID) as usize;
@@ -54,19 +61,38 @@ unsafe extern "C" fn purin_frame(fighter: &mut L2CFighterCommon) {
             return;
         }
 
-        if SPECIAL_COOLDOWN[entry_id] > 0 {
-            SPECIAL_COOLDOWN[entry_id] -= 1;
-            if SPECIAL_COOLDOWN[entry_id] == 15 {
-                AttackModule::clear_all(fighter.module_accessor);
-            }
-        }
-
         let status_kind = StatusModule::status_kind(fighter.module_accessor);
         let frame = MotionModule::frame(fighter.module_accessor);
         let is_air = StatusModule::situation_kind(fighter.module_accessor) == *SITUATION_KIND_AIR;
         let is_holding_b = ControlModule::check_button_on(fighter.module_accessor, *CONTROL_PAD_BUTTON_SPECIAL);
 
-        // --- 1. UP SMASH & DOWN SMASH (Sicher über Status-Frame -> friert NIE wieder ein!) ---
+        // --- 0. SCHWEBE-POSE-FIX FÜR DAS 3D-MODELL (Verhindert Bone-Stretching!) ---
+        // Hält das Modell bei Angriffen, Schild oder Rollen in der sauberen Schwebe-Animation
+        if status_kind == *FIGHTER_STATUS_KIND_GUARD
+            || status_kind == *FIGHTER_STATUS_KIND_GUARD_ON
+            || status_kind == *FIGHTER_STATUS_KIND_ATTACK_HI4
+            || status_kind == *FIGHTER_STATUS_KIND_ATTACK_LW4
+            || status_kind == *FIGHTER_STATUS_KIND_ATTACK_S4
+            || status_kind == *FIGHTER_STATUS_KIND_SPECIAL_N
+            || status_kind == *FIGHTER_PURIN_STATUS_KIND_SPECIAL_N_HOLD
+            || status_kind == *FIGHTER_PURIN_STATUS_KIND_SPECIAL_N_ROLL
+            || status_kind == *FIGHTER_PURIN_STATUS_KIND_SPECIAL_N_ROLL_AIR
+            || status_kind == *FIGHTER_STATUS_KIND_SPECIAL_LW
+        {
+            let target_motion = if is_air { Hash40::new("fall") } else { Hash40::new("wait_1") };
+            if MotionModule::motion_kind(fighter.module_accessor) != target_motion.hash {
+                MotionModule::change_motion(fighter.module_accessor, target_motion, 0.0, 1.0, false, 0.0, false, false);
+            }
+        }
+
+        if SPECIAL_COOLDOWN[entry_id] > 0 {
+            SPECIAL_COOLDOWN[entry_id] -= 1;
+            if SPECIAL_COOLDOWN[entry_id] == 15 {
+                AttackModule::clear(fighter.module_accessor, 0, false);
+            }
+        }
+
+        // --- 1. UP SMASH & DOWN SMASH ---
         if status_kind == *FIGHTER_STATUS_KIND_ATTACK_HI4 {
             if frame >= 10.0 && !SMASH_TRIGGERED[entry_id] {
                 SMASH_TRIGGERED[entry_id] = true;
@@ -96,21 +122,20 @@ unsafe extern "C" fn purin_frame(fighter: &mut L2CFighterCommon) {
             SMASH_TRIGGERED[entry_id] = false;
         }
 
-        // --- 2. NEUTRAL B (Aufladen möglich + rollt NIE wieder weg!) ---
+        // --- 2. NEUTRAL B (Aufladen + echte wandernde Schockwelle nach vorne / Sterne in der Luft!) ---
         if status_kind == *FIGHTER_STATUS_KIND_SPECIAL_N
             || status_kind == *FIGHTER_PURIN_STATUS_KIND_SPECIAL_N_HOLD
             || status_kind == *FIGHTER_PURIN_STATUS_KIND_SPECIAL_N_ROLL
             || status_kind == *FIGHTER_PURIN_STATUS_KIND_SPECIAL_N_ROLL_AIR
         {
-            // Jede Roll-Bewegung sofort stoppen (in der Luft sanft schweben)
             KineticModule::clear_speed_all(fighter.module_accessor);
             if is_air {
-                KineticModule::add_speed(fighter.module_accessor, &Vector3f { x: 0.0, y: -0.25, z: 0.0 });
+                KineticModule::add_speed(fighter.module_accessor, &Vector3f { x: 0.0, y: -0.22, z: 0.0 });
             }
 
             if is_holding_b && NEUTRAL_B_CHARGE[entry_id] < 60 {
                 NEUTRAL_B_CHARGE[entry_id] += 1;
-                if NEUTRAL_B_CHARGE[entry_id] % 8 == 0 {
+                if NEUTRAL_B_CHARGE[entry_id] % 6 == 0 {
                     macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6, 0, 0, 0, 0, 0.9 + (NEUTRAL_B_CHARGE[entry_id] as f32 * 0.015), 0, 0, 0, 0, 0, 0, true);
                 }
             } else if SPECIAL_COOLDOWN[entry_id] == 0 {
@@ -118,29 +143,54 @@ unsafe extern "C" fn purin_frame(fighter: &mut L2CFighterCommon) {
                 NEUTRAL_B_CHARGE[entry_id] = 0;
                 SPECIAL_COOLDOWN[entry_id] = 22;
 
+                // Startet die wandernde Welle für die nächsten 18 Frames!
+                WAVE_TIMER[entry_id] = 18;
+                WAVE_IS_AIR[entry_id] = is_air;
+                WAVE_POWER[entry_id] = charge_bonus;
+                WAVE_LR[entry_id] = PostureModule::lr(fighter.module_accessor);
+                WAVE_STEP[entry_id] = 6.0;
+
                 if is_air {
-                    // Luft: Horizontale Sternen-Salve links & rechts
-                    let reach = 20.0 + (charge_bonus * 16.0);
-                    let dmg = 11.0 + (charge_bonus * 9.0);
-                    macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6, 14, 0, 0, 0, 1.5 + charge_bonus, 0, 0, 0, 0, 0, 0, true);
-                    macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6, -14, 0, 0, 0, 1.5 + charge_bonus, 0, 0, 0, 0, 0, 0, true);
-                    macros::ATTACK(fighter, 0, 0, Hash40::new("top"), dmg, 361, 88, 0, 35, 6.5, 0.0, 6.0, 10.0, Some(0.0), Some(6.0), Some(reach), 1.0, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
-                    macros::ATTACK(fighter, 1, 0, Hash40::new("top"), dmg, 361, 88, 0, 35, 6.5, 0.0, 6.0, -10.0, Some(0.0), Some(6.0), Some(-reach), 1.0, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
                     StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTER_STATUS_KIND_FALL, true);
                 } else {
-                    // Boden: Dunkle Schockwelle (wird durch Aufladen deutlich größer & stärker!)
-                    let radius = 14.0 + (charge_bonus * 12.0);
-                    let dmg = 15.0 + (charge_bonus * 13.0);
-                    macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 7, 0, 0, 0, 0, 2.4 + (charge_bonus * 1.4), 0, 0, 0, 0, 0, 0, true);
-                    macros::EFFECT(fighter, Hash40::new("sys_smoke"), Hash40::new("top"), 0, 5, 0, 0, 0, 0, 2.0 + charge_bonus, 0, 0, 0, 0, 0, 0, true);
-macros::ATTACK(fighter, 0, 0, Hash40::new("top"), dmg, 45, 98, 0, 50, radius, 0.0, 7.0, 0.0, None, None, None, 1.3, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_L, *COLLISION_SOUND_ATTR_BOMB, *ATTACK_REGION_MAGIC);
-StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTER_STATUS_KIND_WAIT, true);
+                    StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTER_STATUS_KIND_WAIT, true);
+                }
+            }
+        } else {
+            NEUTRAL_B_CHARGE[entry_id] = 0;
+        }
+
+        // --- AKTIVE NEUTRAL-B-WELLE BEWEGEN (Boden: Welle nach vorne / Luft: Sterne links & rechts) ---
+        if WAVE_TIMER[entry_id] > 0 {
+            WAVE_TIMER[entry_id] -= 1;
+            let p = WAVE_POWER[entry_id];
+            WAVE_STEP[entry_id] += 2.2 + (p * 1.4); // Je stärker aufgeladen, desto schneller & weiter!
+            let dist = WAVE_STEP[entry_id];
+            let dmg = 12.0 + (p * 14.0);
+            let size = 5.5 + (p * 4.5);
+
+            if WAVE_IS_AIR[entry_id] {
+// In der Luft: Dunkle Sterne schießen gleichzeitig nach links & rechts!
+if WAVE_TIMER[entry_id] % 2 == 0 {
+macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0.0, 6.0, dist, 0.0, 0.0, 0.0, 1.1 + p, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true);
+macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0.0, 6.0, -dist, 0.0, 0.0, 0.0, 1.1 + p, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true);
 }
-}
+macros::ATTACK(fighter, 5, 0, Hash40::new("top"), dmg, 361, 88, 0, 35, size, 0.0, 6.0, dist, None, None, None, 1.0, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
+macros::ATTACK(fighter, 6, 0, Hash40::new("top"), dmg, 361, 88, 0, 35, size, 0.0, 6.0, -dist, None, None, None, 1.0, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
 } else {
-NEUTRAL_B_CHARGE[entry_id] = 0;
+// Am Boden: Schwere dunkle Schockwelle wandert nach vorne!
+if WAVE_TIMER[entry_id] % 2 == 0 {
+macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0.0, 6.5, dist, 0.0, 0.0, 0.0, 1.5 + (p * 1.2), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true);
+macros::EFFECT(fighter, Hash40::new("sys_smoke"), Hash40::new("top"), 0.0, 3.0, dist, 0.0, 0.0, 0.0, 1.2 + p, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true);
 }
-// --- 3. UP B (Dark Teleport jetzt doppelt so hoch + leicht steuerbar!) ---
+macros::ATTACK(fighter, 5, 0, Hash40::new("top"), dmg, 45, 96, 0, 45, size + 1.5, 0.0, 6.5, dist, None, None, None, 1.2, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_F, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_L, *COLLISION_SOUND_ATTR_BOMB, *ATTACK_REGION_MAGIC);
+}
+if WAVE_TIMER[entry_id] == 0 {
+AttackModule::clear(fighter.module_accessor, 5, false);
+AttackModule::clear(fighter.module_accessor, 6, false);
+}
+}
+// --- 3. UP B (Dark Teleport) ---
 if status_kind == *FIGHTER_STATUS_KIND_SPECIAL_HI && SPECIAL_COOLDOWN[entry_id] == 0 {
 SPECIAL_COOLDOWN[entry_id] = 25;
 let stick_x = ControlModule::get_stick_x(fighter.module_accessor);
@@ -151,7 +201,7 @@ macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6,
 macros::ATTACK(fighter, 0, 0, Hash40::new("top"), 11.0, 75, 85, 0, 45, 9.5, 0.0, 6.0, 0.0, None, None, None, 1.0, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
 StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTER_STATUS_KIND_FALL_SPECIAL, true);
 }
-// --- 4. DOWN B (Echtes Aufladen von 3 bis 7 Sekunden für den rotierenden Pfeil!) ---
+// --- 4. DOWN B (Aufladen + Rotierender Pfeil) ---
 if status_kind == *FIGHTER_STATUS_KIND_SPECIAL_LW {
 KineticModule::clear_speed_all(fighter.module_accessor);
 if is_holding_b && DOWN_B_CHARGE[entry_id] < 60 {
@@ -161,7 +211,6 @@ macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6,
 }
 } else if SPECIAL_COOLDOWN[entry_id] == 0 {
 SPECIAL_COOLDOWN[entry_id] = 20;
-// 3 Sekunden (180 Frames) ohne Aufladen bis 7 Sekunden (420 Frames) bei 1 Sekunde Laden
 ORBIT_ARROW_TIMER[entry_id] = 180 + (DOWN_B_CHARGE[entry_id] * 4);
 DOWN_B_CHARGE[entry_id] = 0;
 macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6, 0, 0, 0, 0, 1.6, 0, 0, 0, 0, 0, 0, true);
