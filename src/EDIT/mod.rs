@@ -32,6 +32,13 @@ static mut ARROW_Y: [f32; 8] = [0.0; 8];
 static mut ARROW_VX: [f32; 8] = [0.0; 8];
 static mut ARROW_VY: [f32; 8] = [0.0; 8];
 static mut ARROW_POWER: [f32; 8] = [0.0; 8];
+static mut DOWNB_DROP_ACTIVE: [bool; 8] = [false; 8];
+static mut DOWNB_DROP_X: [f32; 8] = [0.0; 8];
+static mut DOWNB_DROP_Y: [f32; 8] = [0.0; 8];
+static mut DOWNB_DROP_VX: [f32; 8] = [0.0; 8];
+static mut DOWNB_DROP_VY: [f32; 8] = [0.0; 8];
+static mut DOWNB_DROP_TIMER: [i32; 8] = [0; 8];
+static mut DOWNB_PENDING_CHARGE: [i32; 8] = [0; 8];
 static mut FSMASH_CHARGE: [i32; 8] = [0; 8];
 static mut LASER_BEAM_TIMER: [i32; 8] = [0; 8];
 static mut MINI_LASER_ACTIVE: [bool; 8] = [false; 8];
@@ -47,7 +54,7 @@ static mut CURRENT_AERIAL: [i32; 8] = [0; 8];
 static mut AERIAL_TIMER: [i32; 8] = [0; 8];
 static mut AERIAL_TRIGGERED: [bool; 8] = [false; 8];
 static mut DAIR_COOLDOWN: [i32; 8] = [0; 8];
-static mut RNG_TICK: [i32; 8] = [0; 8];
+static mut RNG_TICK: [u64; 8] = [0; 8];
 
 unsafe extern "C" fn purin_frame(fighter: &mut L2CFighterCommon) {
     unsafe {
@@ -166,10 +173,10 @@ unsafe extern "C" fn purin_frame(fighter: &mut L2CFighterCommon) {
         // --- 1. UP SMASH, DOWN SMASH & FORWARD SMASH ---
         if status_kind == *FIGHTER_STATUS_KIND_ATTACK_HI4 {
             SMASH_TIMER[entry_id] += 1;
-            if SMASH_TIMER[entry_id] >= 10 && !SMASH_TRIGGERED[entry_id] {
-                SMASH_TRIGGERED[entry_id] = true;
-                macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 14, 0, 0, 0, 0, 2.2, 0, 0, 0, 0, 0, 0, true);
-                macros::EFFECT(fighter, Hash40::new("sys_smoke"), Hash40::new("top"), 0, 14, 0, 0, 0, 0, 1.8, 0, 0, 0, 0, 0, 0, true);
+if SMASH_TIMER[entry_id] >= 10 && !SMASH_TRIGGERED[entry_id] {
+SMASH_TRIGGERED[entry_id] = true;
+macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 14, 0, 0, 0, 0, 2.2, 0, 0, 0, 0, 0, 0, true);
+macros::EFFECT(fighter, Hash40::new("sys_smoke"), Hash40::new("top"), 0, 14, 0, 0, 0, 0, 1.8, 0, 0, 0, 0, 0, 0, true);
 macros::ATTACK(fighter, 2, 0, Hash40::new("top"), 14.0, 88, 95, 0, 45, 9.5, 0.0, 14.0, 0.0, None, None, None, 1.2, 1.0, *ATTACK_SETOFF_KIND_ON, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_L, *COLLISION_SOUND_ATTR_BOMB, *ATTACK_REGION_MAGIC);
 }
 if SMASH_TIMER[entry_id] >= 16 {
@@ -401,7 +408,7 @@ macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6,
 macros::ATTACK(fighter, 0, 0, Hash40::new("top"), 11.0, 75, 85, 0, 45, 9.5, 0.0, 6.0, 0.0, None, None, None, 1.0, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
 StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTER_STATUS_KIND_FALL_SPECIAL, true);
 }
-// --- 5. DOWN B ---
+// --- 5. DOWN B (Aufladen -> schießt im 50°-Winkel bis zum Boden -> wird zum Orbit-Pfeil!) ---
 if status_kind == *FIGHTER_STATUS_KIND_SPECIAL_LW {
 KineticModule::clear_speed_all(fighter.module_accessor);
 if is_holding_b && DOWN_B_CHARGE[entry_id] < 60 {
@@ -411,21 +418,65 @@ macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6,
 }
 } else if SPECIAL_COOLDOWN[entry_id] == 0 {
 SPECIAL_COOLDOWN[entry_id] = 20;
-let charge_ratio = DOWN_B_CHARGE[entry_id] as f32 / 60.0;
-let total_frames = 180 + (DOWN_B_CHARGE[entry_id] * 4);
+let lr = PostureModule::lr(fighter.module_accessor);
+let pos = PostureModule::pos(fighter.module_accessor);
+DOWNB_PENDING_CHARGE[entry_id] = DOWN_B_CHARGE[entry_id];
+DOWN_B_CHARGE[entry_id] = 0;
+if is_air {
+// In der Luft: Schießt im 50°-Winkel schräg nach vorne unten bis zum Boden!
+let speed = 3.2;
+let rad = 50.0_f32.to_radians();
+DOWNB_DROP_ACTIVE[entry_id] = true;
+DOWNB_DROP_TIMER[entry_id] = 45;
+DOWNB_DROP_X[entry_id] = (*pos).x + (lr * 6.0);
+DOWNB_DROP_Y[entry_id] = (*pos).y + 4.0;
+DOWNB_DROP_VX[entry_id] = lr * speed * rad.cos();
+DOWNB_DROP_VY[entry_id] = -speed * rad.sin();
+StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTER_STATUS_KIND_FALL, true);
+} else {
+// Am Boden: Startet sofort den rotierenden Pfeil!
+let charge_ratio = DOWNB_PENDING_CHARGE[entry_id] as f32 / 60.0;
+let total_frames = 180 + (DOWNB_PENDING_CHARGE[entry_id] * 4);
 ORBIT_ARROW_TIMER[entry_id] = total_frames;
 ORBIT_MAX_TIMER[entry_id] = total_frames;
 ORBIT_MAX_RADIUS[entry_id] = 12.0 + (charge_ratio * 16.0);
-DOWN_B_CHARGE[entry_id] = 0;
 macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6, 0, 0, 0, 0, 1.6, 0, 0, 0, 0, 0, 0, true);
-if is_air {
-StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTER_STATUS_KIND_FALL, true);
-} else {
 StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTER_STATUS_KIND_WAIT, true);
 }
 }
 } else {
 DOWN_B_CHARGE[entry_id] = 0;
+}
+// --- AKTIVER DOWN-B 50°-SCHUSS BIS ZUR PLATTFORM ---
+if DOWNB_DROP_ACTIVE[entry_id] && DOWNB_DROP_TIMER[entry_id] > 0 {
+DOWNB_DROP_TIMER[entry_id] -= 1;
+DOWNB_DROP_X[entry_id] += DOWNB_DROP_VX[entry_id];
+DOWNB_DROP_Y[entry_id] += DOWNB_DROP_VY[entry_id];
+let my_pos = PostureModule::pos(fighter.module_accessor);
+let rel_x = DOWNB_DROP_X[entry_id] - (*my_pos).x;
+let rel_y = DOWNB_DROP_Y[entry_id] - (*my_pos).y;
+let lr = PostureModule::lr(fighter.module_accessor);
+let local_z = rel_x * lr;
+macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0.0, rel_y, local_z, 0.0, 0.0, 0.0, 1.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true);
+macros::ATTACK(fighter, 10, 0, Hash40::new("top"), 7.0, 60, 75, 0, 30, 5.0, 0.0, rel_y, local_z, None, None, None, 0.9, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_F, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_CUTUP, *ATTACK_REGION_MAGIC);
+// Prüft per Stage-Raycast, ob der Schuss den Boden/eine Plattform berührt!
+let hit_ground = GroundModule::ray_check(
+fighter.module_accessor,
+&Vector2f { x: DOWNB_DROP_X[entry_id], y: DOWNB_DROP_Y[entry_id] + 2.0 },
+&Vector2f { x: DOWNB_DROP_VX[entry_id], y: DOWNB_DROP_VY[entry_id] - 2.0 },
+true
+) != 0;
+if hit_ground || DOWNB_DROP_TIMER[entry_id] == 0 {
+DOWNB_DROP_ACTIVE[entry_id] = false;
+AttackModule::clear(fighter.module_accessor, 10, false);
+// Verwandelt sich beim Aufprall in den rotierenden Pfeil!
+let charge_ratio = DOWNB_PENDING_CHARGE[entry_id] as f32 / 60.0;
+let total_frames = 180 + (DOWNB_PENDING_CHARGE[entry_id] * 4);
+ORBIT_ARROW_TIMER[entry_id] = total_frames;
+ORBIT_MAX_TIMER[entry_id] = total_frames;
+ORBIT_MAX_RADIUS[entry_id] = 12.0 + (charge_ratio * 16.0);
+macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0.0, rel_y, local_z, 0.0, 0.0, 0.0, 1.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true);
+}
 }
 // --- ROTIERENDER DOWN-B-PFEIL ---
 if ORBIT_ARROW_TIMER[entry_id] > 0 {
@@ -481,15 +532,13 @@ if WITCH_TIME_TIMER[entry_id] > 0 && WITCH_TARGET_ID[entry_id] != 0 {
 WITCH_TIME_TIMER[entry_id] -= 1;
 let target_boma = sv_battle_object::module_accessor(WITCH_TARGET_ID[entry_id]);
 if !target_boma.is_null() {
-if WITCH_TIME_TIMER[entry_id] > 0 {
 SlowModule::set(target_boma, 3, 2, 0, false, 0);
 if WITCH_TIME_TIMER[entry_id] % 15 == 0 {
 macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0, 0, true);
 }
-} else {
-SlowModule::clear_all(target_boma);
-WITCH_TARGET_ID[entry_id] = 0;
 }
+if WITCH_TIME_TIMER[entry_id] == 0 {
+WITCH_TARGET_ID[entry_id] = 0;
 }
 }
 }
