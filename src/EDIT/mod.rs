@@ -120,12 +120,9 @@ unsafe extern "C" fn purin_frame(fighter: &mut L2CFighterCommon) {
             }
         }
 
-        // --- ALLE 5 LUFTANGRIFFE (Crashfrei ohne clear_all!) ---
+        // --- ALLE 5 LUFTANGRIFFE (100% crashfrei!) ---
         if status_kind == *FIGHTER_STATUS_KIND_ATTACK_AIR && CURRENT_AERIAL[entry_id] != 0 {
             AERIAL_TIMER[entry_id] += 1;
-            if AERIAL_TIMER[entry_id] == 1 {
-                AttackModule::clear(fighter.module_accessor, 0, false);
-            }
             if AERIAL_TIMER[entry_id] == 6 && !AERIAL_TRIGGERED[entry_id] {
                 AERIAL_TRIGGERED[entry_id] = true;
                 let lr = PostureModule::lr(fighter.module_accessor);
@@ -159,8 +156,8 @@ unsafe extern "C" fn purin_frame(fighter: &mut L2CFighterCommon) {
                     macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6, 8, 0, 0, 0, 1.2, 0, 0, 0, 0, 0, 0, true);
                 } else if CURRENT_AERIAL[entry_id] == 5 {
                     macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6, 0, 0, 0, 0, 2.2, 0, 0, 0, 0, 0, 0, true);
-macros::ATTACK(fighter, 1, 0, Hash40::new("top"), 6.0, 361, 10, 0, 10, 13.5, 0.0, 6.0, 0.0, None, None, None, 0.8, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_paralyze"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_ELEC, *ATTACK_REGION_MAGIC);
-}
+                    macros::ATTACK(fighter, 1, 0, Hash40::new("top"), 6.0, 361, 10, 0, 10, 13.5, 0.0, 6.0, 0.0, None, None, None, 0.8, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_paralyze"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_ELEC, *ATTACK_REGION_MAGIC);
+                }
 }
 if CURRENT_AERIAL[entry_id] == 5 && AERIAL_TIMER[entry_id] >= 6 && AERIAL_TIMER[entry_id] <= 15 {
 if AttackModule::is_infliction_status(fighter.module_accessor, *COLLISION_KIND_MASK_HIT) {
@@ -169,7 +166,7 @@ WITCH_TIME_TIMER[entry_id] = 90;
 }
 }
 }
-if AERIAL_TIMER[entry_id] >= 14 {
+if AERIAL_TIMER[entry_id] == 14 {
 AttackModule::clear(fighter.module_accessor, 1, false);
 }
 if AERIAL_TIMER[entry_id] >= 20 {
@@ -178,13 +175,9 @@ AERIAL_TIMER[entry_id] = 0;
 StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTER_STATUS_KIND_FALL, true);
 }
 }
-// --- NEUE BODEN-A-ATTACKEN (Crashfrei ohne clear_all!) ---
+// --- NEUE BODEN-A-ATTACKEN (100% crashfrei!) ---
 if status_kind == *FIGHTER_STATUS_KIND_ATTACK_DASH {
-// DASH ATTACK: Dunkler Energie-Rammstoß mit Aura nach vorne!
 GROUND_A_TIMER[entry_id] += 1;
-if GROUND_A_TIMER[entry_id] == 1 {
-AttackModule::clear(fighter.module_accessor, 0, false);
-}
 if GROUND_A_TIMER[entry_id] >= 4 && GROUND_A_TIMER[entry_id] <= 12 {
 let lr = PostureModule::lr(fighter.module_accessor);
 KineticModule::clear_speed_all(fighter.module_accessor);
@@ -194,22 +187,18 @@ macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6,
 }
 if !GROUND_A_TRIGGERED[entry_id] {
 GROUND_A_TRIGGERED[entry_id] = true;
-macros::ATTACK(fighter, 12, 0, Hash40::new("top"), 10.5, 55, 82, 0, 40, 7.5, 0.0, 6.0, 4.0, None, None, None, 1.0, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_F, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
+macros::ATTACK(fighter, 2, 0, Hash40::new("top"), 10.5, 55, 82, 0, 40, 7.5, 0.0, 6.0, 4.0, None, None, None, 1.0, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_F, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
 }
 }
-if GROUND_A_TIMER[entry_id] >= 13 {
-AttackModule::clear(fighter.module_accessor, 12, false);
+if GROUND_A_TIMER[entry_id] == 13 {
+AttackModule::clear(fighter.module_accessor, 2, false);
 }
 if GROUND_A_TIMER[entry_id] >= 20 {
 GROUND_A_TIMER[entry_id] = 0;
 StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTER_STATUS_KIND_WAIT, true);
 }
 } else if status_kind == *FIGHTER_STATUS_KIND_ATTACK_LW3 {
-// DOWN TILT: Setzt eine dunkle Giftwolke für 5 Sekunden (300 Frames) aus!
 GROUND_A_TIMER[entry_id] += 1;
-if GROUND_A_TIMER[entry_id] == 1 {
-AttackModule::clear(fighter.module_accessor, 0, false);
-}
 if GROUND_A_TIMER[entry_id] == 6 && !GROUND_A_TRIGGERED[entry_id] {
 GROUND_A_TRIGGERED[entry_id] = true;
 let lr = PostureModule::lr(fighter.module_accessor);
@@ -224,11 +213,7 @@ GROUND_A_TIMER[entry_id] = 0;
 StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTER_STATUS_KIND_WAIT, true);
 }
 } else if status_kind == *FIGHTER_STATUS_KIND_ATTACK_S3 {
-// FORWARD TILT: Kleines Laser-Geschoss nach vorne
 GROUND_A_TIMER[entry_id] += 1;
-if GROUND_A_TIMER[entry_id] == 1 {
-AttackModule::clear(fighter.module_accessor, 0, false);
-}
 if GROUND_A_TIMER[entry_id] == 6 && !GROUND_A_TRIGGERED[entry_id] {
 GROUND_A_TRIGGERED[entry_id] = true;
 let lr = PostureModule::lr(fighter.module_accessor);
@@ -245,11 +230,7 @@ GROUND_A_TIMER[entry_id] = 0;
 StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTER_STATUS_KIND_WAIT, true);
 }
 } else if status_kind == *FIGHTER_STATUS_KIND_ATTACK_HI3 {
-// UP TILT: Zwei dunkle Stacheln schießen aus dem Boden!
 GROUND_A_TIMER[entry_id] += 1;
-if GROUND_A_TIMER[entry_id] == 1 {
-AttackModule::clear(fighter.module_accessor, 0, false);
-}
 if GROUND_A_TIMER[entry_id] == 6 && !GROUND_A_TRIGGERED[entry_id] {
 GROUND_A_TRIGGERED[entry_id] = true;
 for h in 1..4 {
@@ -258,12 +239,12 @@ let scale = 1.3 - (h as f32 * 0.25);
 macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, y_pos, 11, 0, 0, 0, scale, 0, 0, 0, 0, 0, 0, true);
 macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, y_pos, -11, 0, 0, 0, scale, 0, 0, 0, 0, 0, 0, true);
 }
-macros::ATTACK(fighter, 12, 0, Hash40::new("top"), 8.5, 85, 78, 0, 35, 4.5, 0.0, 2.0, 11.0, Some(0.0), Some(16.0), Some(11.0), 0.9, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_CUTUP, *ATTACK_REGION_MAGIC);
-macros::ATTACK(fighter, 13, 0, Hash40::new("top"), 8.5, 85, 78, 0, 35, 4.5, 0.0, 2.0, -11.0, Some(0.0), Some(16.0), Some(-11.0), 0.9, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_CUTUP, *ATTACK_REGION_MAGIC);
+macros::ATTACK(fighter, 2, 0, Hash40::new("top"), 8.5, 85, 78, 0, 35, 4.5, 0.0, 2.0, 11.0, Some(0.0), Some(16.0), Some(11.0), 0.9, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_CUTUP, *ATTACK_REGION_MAGIC);
+macros::ATTACK(fighter, 3, 0, Hash40::new("top"), 8.5, 85, 78, 0, 35, 4.5, 0.0, 2.0, -11.0, Some(0.0), Some(16.0), Some(-11.0), 0.9, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_CUTUP, *ATTACK_REGION_MAGIC);
 }
-if GROUND_A_TIMER[entry_id] >= 12 {
-AttackModule::clear(fighter.module_accessor, 12, false);
-AttackModule::clear(fighter.module_accessor, 13, false);
+if GROUND_A_TIMER[entry_id] == 12 {
+AttackModule::clear(fighter.module_accessor, 2, false);
+AttackModule::clear(fighter.module_accessor, 3, false);
 }
 if GROUND_A_TIMER[entry_id] >= 18 {
 GROUND_A_TIMER[entry_id] = 0;
@@ -286,12 +267,12 @@ macros::EFFECT(fighter, Hash40::new("sys_smoke"), Hash40::new("top"), 0.0, rel_y
 macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0.0, rel_y, local_z, 0.0, 0.0, 0.0, 0.9, 3.0, 3.0, 3.0, 0.0, 0.0, 0.0, true);
 }
 if POISON_TIMER[entry_id] % 12 == 0 {
-macros::ATTACK(fighter, 14, 0, Hash40::new("top"), 1.5, 361, 0, 0, 0, 8.5, 0.0, rel_y, local_z, None, None, None, 0.0, 0.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_S, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
+macros::ATTACK(fighter, 4, 0, Hash40::new("top"), 1.5, 361, 0, 0, 0, 8.5, 0.0, rel_y, local_z, None, None, None, 0.0, 0.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_S, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
 } else if POISON_TIMER[entry_id] % 12 == 3 {
-AttackModule::clear(fighter.module_accessor, 14, false);
+AttackModule::clear(fighter.module_accessor, 4, false);
 }
 if POISON_TIMER[entry_id] == 0 {
-AttackModule::clear(fighter.module_accessor, 14, false);
+AttackModule::clear(fighter.module_accessor, 4, false);
 }
 }
 if SPECIAL_COOLDOWN[entry_id] > 0 {
@@ -309,7 +290,7 @@ macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 14
 macros::EFFECT(fighter, Hash40::new("sys_smoke"), Hash40::new("top"), 0, 14, 0, 0, 0, 0, 1.8, 0, 0, 0, 0, 0, 0, true);
 macros::ATTACK(fighter, 2, 0, Hash40::new("top"), 14.0, 88, 95, 0, 45, 9.5, 0.0, 14.0, 0.0, None, None, None, 1.2, 1.0, *ATTACK_SETOFF_KIND_ON, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_L, *COLLISION_SOUND_ATTR_BOMB, *ATTACK_REGION_MAGIC);
 }
-if SMASH_TIMER[entry_id] >= 16 {
+if SMASH_TIMER[entry_id] == 16 {
 AttackModule::clear(fighter.module_accessor, 2, false);
 }
 if SMASH_TIMER[entry_id] >= 24 {
@@ -328,7 +309,7 @@ macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6,
 macros::ATTACK(fighter, 2, 0, Hash40::new("top"), 13.0, 35, 90, 0, 40, 7.5, 0.0, 6.0, 11.0, None, None, None, 1.1, 1.0, *ATTACK_SETOFF_KIND_ON, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_L, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
 macros::ATTACK(fighter, 3, 0, Hash40::new("top"), 13.0, 145, 90, 0, 40, 7.5, 0.0, 6.0, -11.0, None, None, None, 1.1, 1.0, *ATTACK_SETOFF_KIND_ON, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_L, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
 }
-if SMASH_TIMER[entry_id] >= 16 {
+if SMASH_TIMER[entry_id] == 16 {
 AttackModule::clear(fighter.module_accessor, 2, false);
 AttackModule::clear(fighter.module_accessor, 3, false);
 }
@@ -555,7 +536,6 @@ StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTE
 // --- 5. DOWN B (Boden: Orbit-Pfeil | Luft: Lila Sturzflug + Boden-Explosion!) ---
 if status_kind == *FIGHTER_STATUS_KIND_SPECIAL_LW {
 if is_air {
-// IN DER LUFT: Startet sofort den lila Sturzflug nach unten!
 if SPECIAL_COOLDOWN[entry_id] == 0 {
 SPECIAL_COOLDOWN[entry_id] = 20;
 AIR_DIVE_ACTIVE[entry_id] = true;
@@ -585,7 +565,7 @@ StatusModule::change_status_request_from_script(fighter.module_accessor, *FIGHTE
 } else {
 DOWN_B_CHARGE[entry_id] = 0;
 }
-// --- AKTIVES LUFT-DOWN-B (In lila Energie eingehüllt nach unten rasen + Explosion am Boden!) ---
+// --- AKTIVES LUFT-DOWN-B ---
 if AIR_DIVE_ACTIVE[entry_id] {
 AIR_DIVE_TIMER[entry_id] -= 1;
 if is_air && AIR_DIVE_TIMER[entry_id] > 0 {
@@ -594,21 +574,20 @@ KineticModule::add_speed(fighter.module_accessor, &Vector3f { x: 0.0, y: -3.8, z
 if AIR_DIVE_TIMER[entry_id] % 2 == 0 {
 macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6, 0, 0, 0, 0, 1.8, 0, 0, 0, 0, 0, 0, true);
 }
-macros::ATTACK(fighter, 10, 0, Hash40::new("top"), 11.0, 270, 80, 0, 35, 7.5, 0.0, 6.0, 0.0, None, None, None, 1.0, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
+macros::ATTACK(fighter, 1, 0, Hash40::new("top"), 11.0, 270, 80, 0, 35, 7.5, 0.0, 6.0, 0.0, None, None, None, 1.0, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_M, *COLLISION_SOUND_ATTR_MAGIC, *ATTACK_REGION_MAGIC);
 } else {
-// Auf dem Boden aufgekommen (oder Timer abgelaufen) -> kleine Explosion zünden!
 AIR_DIVE_ACTIVE[entry_id] = false;
-AttackModule::clear(fighter.module_accessor, 10, false);
+AttackModule::clear(fighter.module_accessor, 1, false);
 if !is_air {
 macros::EFFECT(fighter, Hash40::new("sys_bomb_d"), Hash40::new("top"), 0, 6, 0, 0, 0, 0, 1.5, 0, 0, 0, 0, 0, 0, true);
 macros::EFFECT(fighter, Hash40::new("sys_hit_purple"), Hash40::new("top"), 0, 6, 0, 0, 0, 0, 2.2, 0, 0, 0, 0, 0, 0, true);
 macros::PLAY_SE(fighter, Hash40::new("se_common_bomb_m"));
-macros::ATTACK(fighter, 11, 0, Hash40::new("top"), 13.0, 75, 92, 0, 45, 13.0, 0.0, 6.0, 0.0, None, None, None, 1.2, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_L, *COLLISION_SOUND_ATTR_BOMB, *ATTACK_REGION_MAGIC);
+macros::ATTACK(fighter, 2, 0, Hash40::new("top"), 13.0, 75, 92, 0, 45, 13.0, 0.0, 6.0, 0.0, None, None, None, 1.2, 1.0, *ATTACK_SETOFF_KIND_OFF, *ATTACK_LR_CHECK_POS, false, 0, 0.0, 0, false, false, false, false, true, *COLLISION_SITUATION_MASK_GA, *COLLISION_CATEGORY_MASK_ALL, *COLLISION_PART_MASK_ALL, false, Hash40::new("collision_attr_purple"), *ATTACK_SOUND_LEVEL_L, *COLLISION_SOUND_ATTR_BOMB, *ATTACK_REGION_MAGIC);
 SPECIAL_COOLDOWN[entry_id] = 18;
 }
 }
 } else if SPECIAL_COOLDOWN[entry_id] == 10 {
-AttackModule::clear(fighter.module_accessor, 11, false);
+AttackModule::clear(fighter.module_accessor, 2, false);
 }
 // --- ROTIERENDER BODEN-DOWN-B-PFEIL ---
 if ORBIT_ARROW_TIMER[entry_id] > 0 {
@@ -644,7 +623,7 @@ macros::ATTACK(fighter, 9, 0, Hash40::new("top"), 20.0, 80, 55, 0, 40, 36.0, 0.0
 if FINAL_TIMER[entry_id] <= 15 && AttackModule::is_infliction_status(fighter.module_accessor, *COLLISION_KIND_MASK_HIT) {
 WITCH_TIME_TIMER[entry_id] = 600;
 }
-if FINAL_TIMER[entry_id] >= 15 {
+if FINAL_TIMER[entry_id] == 15 {
 AttackModule::clear(fighter.module_accessor, 9, false);
 }
 if FINAL_TIMER[entry_id] >= 28 {
