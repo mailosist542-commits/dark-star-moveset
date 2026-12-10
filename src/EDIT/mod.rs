@@ -610,8 +610,7 @@ macros::ATTACK(fighter, 11, 0, Hash40::new("top"), 3.5, 361, 35, 0, 20, 4.0, 0.0
 AttackModule::clear(fighter.module_accessor, 10, false);
 AttackModule::clear(fighter.module_accessor, 11, false);
 }
-if AIR_TETHER_
-TIMER[entry_id] <= 0 {
+if AIR_TETHER_TIMER[entry_id] <= 0 {
 AIR_TETHER_PHASE[entry_id] = 0;
 AttackModule::clear(fighter.module_accessor, 10, false);
 AttackModule::clear(fighter.module_accessor, 11, false);
