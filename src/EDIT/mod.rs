@@ -84,9 +84,9 @@ unsafe extern "C" fn purin_frame(fighter: &mut L2CFighterCommon) {
         let is_holding_b = ControlModule::check_button_on(fighter.module_accessor, *CONTROL_PAD_BUTTON_SPECIAL);
 
         // --- BOSS-FEATURE: STAR-KO & SCREEN-KO COMEBACK (Teleport über die Stage!) ---
-        if status_kind == *FIGHTER_STATUS_KIND_DEAD {
-            let dead_mode = WorkModule::get_int(fighter.module_accessor, *FIGHTER_STATUS_DEAD_WORK_ID_INT_DEAD_MODE);
-            if dead_mode == *FIGHTER_DEAD_MODE_STAR || dead_mode == *FIGHTER_DEAD_MODE_SCREEN {
+       if status_kind == *FIGHTER_STATUS_KIND_DEAD {
+            let dead_mode = WorkModule::get_int(fighter.module_accessor, *FIGHTER_INSTANCE_WORK_ID_INT_DEAD_MODE);
+            if dead_mode != *FIGHTER_DEAD_MODE_NORMAL {
                 BOSS_REVIVE_TIMER[entry_id] += 1;
                 if BOSS_REVIVE_TIMER[entry_id] == 28 {
                     BOSS_REVIVE_TIMER[entry_id] = 0;
